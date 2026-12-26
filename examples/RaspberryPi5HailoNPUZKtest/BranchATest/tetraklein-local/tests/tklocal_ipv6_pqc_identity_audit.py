@@ -83,7 +83,7 @@ class IdentityAuditResult:
     kem_fp: str
     sig_fp: str
     node_hash: str
-    node_hash_lower120: str
+    node_hash_lower112: str
     determinism_ok: bool
     mutation_detected: bool
     verifier_ops: int
@@ -104,13 +104,11 @@ def hexfp(data: bytes, n=16) -> str:
     return hashlib.sha256(data).hexdigest()[:n]
 
 def derive_ipv6_from_hash(h: bytes) -> str:
-    """
-    Take lower 120 bits of SHA-256 hash and form fdXX:XXXX:...
-    """
-    lower = h[-15:]  # 120 bits
-    hexd = lower.hex()
-    groups = [hexd[i:i+4] for i in range(0, len(hexd), 4)]
-    return f"{ULA_PREFIX}:{':'.join(groups)}"
+    """Map a SHA-256 digest to fd00::/16 using its low 112 bits."""
+    from ipaddress import IPv6Address
+    if len(h) != 32:
+        raise ValueError("expected a 32-byte SHA-256 digest")
+    return IPv6Address(bytes.fromhex(ULA_PREFIX) + h[-14:]).exploded
 
 def hamming_neighbors(node: int, dim: int) -> List[int]:
     return [node ^ (1 << i) for i in range(dim)]
@@ -147,7 +145,7 @@ def run_ipv6_pqc_identity_audit() -> IdentityAuditResult:
 
     node_hash = sha256(DOMAIN_SEPARATOR + kem_pk + sig_pk)
     node_hash_hex = node_hash.hex()
-    node_hash_lower120 = node_hash_hex[-30:]
+    node_hash_lower112 = node_hash_hex[-28:]
 
     ipv6_addr = derive_ipv6_from_hash(node_hash)
 
@@ -208,7 +206,7 @@ def run_ipv6_pqc_identity_audit() -> IdentityAuditResult:
         kem_fp=kem_fp,
         sig_fp=sig_fp,
         node_hash=node_hash_hex,
-        node_hash_lower120=node_hash_lower120,
+        node_hash_lower112=node_hash_lower112,
         determinism_ok=determinism_ok,
         mutation_detected=mutation_detected,
         verifier_ops=verifier_ops,
@@ -234,8 +232,8 @@ def main():
     logging.info("KYBER1024_PUB_FP    : %s", result.kem_fp)
     logging.info("DILITHIUM5_PUB_FP  : %s", result.sig_fp)
     logging.info("NODE_HASH_SHA256   : %s", result.node_hash)
-    logging.info("NODE_HASH_LOWER120 : %s", result.node_hash_lower120)
-    logging.info("ULA_PREFIX         : fd00::/8")
+    logging.info("NODE_HASH_LOWER112 : %s", result.node_hash_lower112)
+    logging.info("ULA_PREFIX         : fd00::/16")
     logging.info("IPV6_ADDRESS       : %s", result.ipv6_address)
     logging.info("DETERMINISM_CHECK  : %s", "PASS" if result.determinism_ok else "FAIL")
     logging.info("MUTATION_DETECTED  : %s", result.mutation_detected)

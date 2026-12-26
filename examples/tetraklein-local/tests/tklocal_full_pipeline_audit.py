@@ -62,11 +62,11 @@ def sha256(b: bytes) -> bytes:
     return hashlib.sha256(b).digest()
 
 def derive_ipv6(h: bytes) -> str:
-    """Lower 120 bits → fdXX:XXXX:XXXX:XXXX:XXXX:XXXX:XXXX:XXXX"""
-    lower = h[-15:]  # 120 bits = 15 bytes
-    hex_str = lower.hex()  # 30 hex digits
-    groups = [hex_str[i:i+4] for i in range(0, 30, 4)]
-    return f"{ULA_PREFIX}:{':'.join(groups)}"
+    """Map a SHA-256 digest to fd00::/16 using its low 112 bits."""
+    from ipaddress import IPv6Address
+    if len(h) != 32:
+        raise ValueError("expected a 32-byte SHA-256 digest")
+    return IPv6Address(bytes.fromhex(ULA_PREFIX) + h[-14:]).exploded
 
 def hamming_neighbors(n: int) -> List[int]:
     return [n ^ (1 << i) for i in range(Q_DIM)]
